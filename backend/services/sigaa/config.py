@@ -34,8 +34,8 @@ class SigaaConfig:
     base_url: str = "https://sigaa.unir.br"
     # Anos consultados. Default: o corrente e os dois anteriores, porque
     # projeto de 2024 ou 2025 ainda em execução também está aberto a alunos
-    # (a pesquisa já vem filtrada por situação; na extensão, a listagem
-    # pública só mostra o que está em execução).
+    # (a pesquisa já vem filtrada por situação; na extensão, o site só mostra
+    # a ação cuja situação ou período indica que ela segue em execução).
     anos: list[str] = field(default_factory=lambda: anos_recentes())
     # Filtro de situação da consulta de pesquisa (vazio = sem filtro).
     pesquisa_situacao: str = "EM EXECUÇÃO"
