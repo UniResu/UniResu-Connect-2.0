@@ -39,7 +39,7 @@ _LISTA = [
     InstituicaoSigaa("UFS", "Universidade Federal de Sergipe", "https://www.sigaa.ufs.br"),
     # Diagnóstico de 14/12/2026: com o Ano marcado, a busca de pesquisa
     # redireciona para /sigaa/public/home.jsf; sem ele, lista 2.439 projetos.
-    InstituicaoSigaa("UNB", "Universidade de Brasília", "https://sigaa.unb.br", pesquisa_sem_ano=True),
+    InstituicaoSigaa("UNB", "Universidade de Brasília", "https://sigaa.unb.br"),
     InstituicaoSigaa("UFRRJ", "Universidade Federal Rural do Rio de Janeiro", "https://sigaa.ufrrj.br"),
     InstituicaoSigaa("UFSB", "Universidade Federal do Sul da Bahia", "https://sig.ufsb.edu.br"),
     InstituicaoSigaa("UFCA", "Universidade Federal do Cariri", "https://sig.ufca.edu.br",

@@ -168,10 +168,19 @@ class PaginaListagem:
 def _buscar(client: SigaaClient, modulo: str, ano: str, extra: Optional[tuple[str, str]] = None,
             fixo: Optional[tuple[str, str]] = None) -> PaginaListagem:
     url = _urls(client)[modulo]
-    html_form = client.get(url)
     situacao = client.cfg.pesquisa_situacao if modulo == "pesquisa" else None
-    dados = montar_payload_busca(html_form, modulo, ano, situacao, extra, fixo)
-    return PaginaListagem(client.post(url, dados), extra, situacao_filtrada(html_form, situacao))
+    for tentativa in range(2):
+        html_form = client.get(url)
+        dados = montar_payload_busca(html_form, modulo, ano, situacao, extra, fixo)
+        html = client.post(url, dados)
+        # Alguns portais (UnB) respondem a primeira busca da sessão com a
+        # página inicial do portal público; a segunda, na mesma sessão, lista.
+        if tentativa == 0 and parser.pagina_inicial_publica(html):
+            logger.info("%s %s %s: a busca voltou para a página inicial; repetindo na mesma sessão",
+                        _nome(client), modulo, ano)
+            continue
+        break
+    return PaginaListagem(html, extra, situacao_filtrada(html_form, situacao))
 
 
 def _opcoes_divisao(client: SigaaClient, modulo: str, nome_select: str, apenas: Optional[set[str]] = None) -> list[tuple[str, str]]:

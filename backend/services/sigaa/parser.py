@@ -201,6 +201,14 @@ def opcoes_de_situacao(form) -> list[str]:
     return [texto for _, texto in opcoes_select(form, "situacao")]
 
 
+def pagina_inicial_publica(html: str) -> bool:
+    """A resposta é a página inicial do portal público (/sigaa/public/home.jsf)
+    no lugar da consulta: nenhum form além dos do menu da página inicial."""
+    soup = BeautifulSoup(html, "html.parser")
+    forms = soup.find_all("form")
+    return bool(forms) and all((f.get("action") or "").endswith("/public/home.jsf") for f in forms)
+
+
 def resultados_excessivos(html: str) -> bool:
     """O SIGAA de algumas instituições limita a consulta pública e pede para
     restringir a busca ("A consulta retornou 599 resultados. Por favor,
