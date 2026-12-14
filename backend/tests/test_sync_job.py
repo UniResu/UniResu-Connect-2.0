@@ -120,3 +120,19 @@ def test_anos_coletados_sao_o_corrente_e_os_dois_anteriores():
     from services.sigaa.config import anos_recentes
 
     assert anos_recentes(date(2027, 1, 4)) == ["2025", "2026", "2027"]
+
+
+async def test_ano_anterior_sem_projetos_nao_e_falha(db):
+    def coletar(client, ano):
+        itens = [item("pesquisa", "A")] if ano == "2026" else []
+        return ResultadoColeta("pesquisa", itens, [])
+
+    cfg = SigaaConfig(anos=["2024", "2025", "2026"], modulos=["pesquisa"])
+    run = await executar_sync(db, cfg, {"pesquisa": coletar}, ClienteNulo())
+    assert run["status"] == "sucesso"
+
+    def so_antigos(client, ano):
+        return ResultadoColeta("pesquisa", [] if ano == "2026" else [item("pesquisa", "B", ano=ano)], [])
+
+    run = await executar_sync(db, cfg, {"pesquisa": so_antigos}, ClienteNulo())
+    assert run["status"] == "falha"

@@ -23,9 +23,6 @@ class InstituicaoSigaa:
     # detalhes que faltam e completa o resto nas semanas seguintes.
     timeout_segundos: float = 60.0
     max_detalhes: int = 0
-    # Portal cuja busca de pesquisa com o campo Ano volta para a página
-    # inicial: busca sem o ano (uma vez por execução) e separa pelo ano da listagem.
-    pesquisa_sem_ano: bool = False
 
 
 _LISTA = [
@@ -37,8 +34,8 @@ _LISTA = [
     InstituicaoSigaa("UFCAT", "Universidade Federal de Catalão", "https://sigaa.sistemas.ufcat.edu.br"),
     InstituicaoSigaa("UFJ", "Universidade Federal de Jataí", "https://sigaa.sistemas.ufj.edu.br"),
     InstituicaoSigaa("UFS", "Universidade Federal de Sergipe", "https://www.sigaa.ufs.br"),
-    # Diagnóstico de 14/12/2026: com o Ano marcado, a busca de pesquisa
-    # redireciona para /sigaa/public/home.jsf; sem ele, lista 2.439 projetos.
+    # A primeira busca de pesquisa da sessão volta para a página inicial
+    # (14/12/2026); o coletor repete a busca (ver scraper._buscar).
     InstituicaoSigaa("UNB", "Universidade de Brasília", "https://sigaa.unb.br"),
     InstituicaoSigaa("UFRRJ", "Universidade Federal Rural do Rio de Janeiro", "https://sigaa.ufrrj.br"),
     InstituicaoSigaa("UFSB", "Universidade Federal do Sul da Bahia", "https://sig.ufsb.edu.br"),

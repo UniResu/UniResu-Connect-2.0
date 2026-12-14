@@ -48,8 +48,6 @@ class SigaaConfig:
     # Teto de detalhes abertos por módulo numa execução (0 = todos). Com teto,
     # a coleta é incremental: detalhes já lidos não são reabertos.
     max_detalhes: int = 0
-    # Busca de pesquisa sem o campo Ano (ver InstituicaoSigaa.pesquisa_sem_ano).
-    pesquisa_sem_ano: bool = False
     # Pesquisa: uma busca extra por agência financiadora reconhecida (CAPES,
     # CNPq, FAPs, a própria instituição) para o filtro "Projetos financiados".
     financiadores: bool = True
@@ -66,7 +64,6 @@ class SigaaConfig:
         kwargs.setdefault("modulos", list(inst.modulos))
         kwargs.setdefault("timeout_segundos", inst.timeout_segundos)
         kwargs.setdefault("max_detalhes", inst.max_detalhes)
-        kwargs.setdefault("pesquisa_sem_ano", inst.pesquisa_sem_ano)
         return cls(instituicao=inst.sigla, base_url=inst.base_url, **kwargs)
 
     @classmethod

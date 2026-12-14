@@ -94,7 +94,10 @@ async def executar_sync(
         if cfg.max_detalhes and not dry_run:
             # Portal lento: só os detalhes que faltam, até a cota da execução.
             coletor = partial(coletor, pular_detalhe=await repositorio.ids_com_detalhe(db, modulo, fonte=fonte))
-        for ano in cfg.anos:
+        chaves: list[str] = []
+        # Do ano corrente para trás, gravando ao fim de cada ano: se a execução
+        # estourar o tempo, o que já foi lido (o ano corrente primeiro) fica salvo.
+        for ano in sorted(cfg.anos, reverse=True):
             try:
                 res = await asyncio.to_thread(coletor, client, ano)
             except Exception as e:  # falha na busca/listagem do módulo
@@ -106,25 +109,31 @@ async def executar_sync(
             stats["erros_detalhe"] += len(res.erros)
             if res.itens:
                 anos_ok.append(ano)
+                if not dry_run:
+                    up = await repositorio.upsert_projetos(db, res.itens, fonte=fonte)
+                    stats["novos"] += up.novos
+                    stats["atualizados"] += up.atualizados
+                    chaves.extend(up.chaves)
 
         stats["coletados"] = len(registros)
         amostras[modulo] = registros[:3]
         if dry_run:
             print(f"\n=== Financiamento ({fonte.instituicao}, {modulo}) ===")
             print(json.dumps(resumo_financiamento(registros), ensure_ascii=False, indent=2, default=str))
-        if registros and not dry_run:
-            up = await repositorio.upsert_projetos(db, registros, fonte=fonte)
-            stats["novos"], stats["atualizados"] = up.novos, up.atualizados
-            if anos_ok:
-                stats["desativados"] = await repositorio.desativar_ausentes(db, modulo, anos_ok, up.chaves,
-                                                                            fonte=fonte)
-        if set(anos_ok) != set(cfg.anos):
-            # 0 resultados (ou busca falhou) em algum ano: não desativamos
-            # nada desse ano e tratamos como falha para alertar.
+        if registros and not dry_run and anos_ok:
+            stats["desativados"] = await repositorio.desativar_ausentes(db, modulo, anos_ok, chaves, fonte=fonte)
+        sem_resultado = sorted(set(cfg.anos) - set(anos_ok))
+        if max(cfg.anos) in sem_resultado:
+            # 0 resultados (ou busca falhou) no ano mais recente: não
+            # desativamos nada desse ano e tratamos como falha para alertar.
+            # Num ano anterior, 0 projetos ainda em execução pode ser normal:
+            # o ano só fica fora da desativação.
             stats["status"] = "falha"
             falhou = True
             erros.append({"modulo": modulo, "erro": "coleta retornou 0 resultados",
-                          "anos_sem_resultado": sorted(set(cfg.anos) - set(anos_ok))})
+                          "anos_sem_resultado": sem_resultado})
+        elif sem_resultado:
+            logger.info("%s %s: sem projetos em %s", fonte.rotulo, modulo, ", ".join(sem_resultado))
         modulos[modulo] = stats
 
     if falhou:
