@@ -114,7 +114,7 @@ SITUACOES_EM_EXECUCAO = ("EM EXECUÇÃO", "EM ANDAMENTO", "EM EXECUCAO")
 DIVISOES = {"pesquisa": ["centro", "unidade"], "extensao": ["TipoAcao", "unidade"]}
 
 
-def montar_payload_busca(html_form: str, modulo: str, ano: str, situacao: Optional[str],
+def montar_payload_busca(html_form: str, modulo: str, ano: Optional[str], situacao: Optional[str],
                          extra: Optional[tuple[str, str]] = None,
                          fixo: Optional[tuple[str, str]] = None) -> dict:
     """Monta o POST da busca a partir do HTML da página de consulta.
@@ -136,7 +136,11 @@ def montar_payload_busca(html_form: str, modulo: str, ano: str, situacao: Option
         else:
             logger.warning("Situação '%s' não existe no formulário (opções: %s); buscando sem esse filtro.",
                            situacao, ", ".join(parser.opcoes_de_situacao(form)) or "nenhuma")
-    if not parser.aplicar_filtro_texto(form, dados, ["ANO"], ano):
+    if ano is None:
+        # Sem o campo Ano (nem o valor que o portal deixa preenchido).
+        for chave in [k for k in dados if k.split(":")[-1].lower() in ("ano", "checkano")]:
+            del dados[chave]
+    elif not parser.aplicar_filtro_texto(form, dados, ["ANO"], ano):
         raise SigaaErro("Campo Ano não encontrado no formulário.")
     for filtro in (fixo, extra):
         if filtro and not parser.aplicar_select_por_nome(form, dados, filtro[0], filtro[1]):
@@ -234,6 +238,8 @@ def _busca_do_item(client, modulo: str, ano: str, extra: Optional[tuple[str, str
     url = _urls(client)[modulo]
     html_form = client.get(url)
     situacao = client.cfg.pesquisa_situacao if modulo == "pesquisa" else None
+    if modulo == "pesquisa" and getattr(client.cfg, "pesquisa_sem_ano", False):
+        ano = None
     dados = montar_payload_busca(html_form, modulo, ano, situacao, extra)
     form = parser.achar_form(BeautifulSoup(html_form, "html.parser"))
     if not parser.aplicar_filtro_texto(form, dados, ["TITULO"], item.get("titulo") or ""):
@@ -326,9 +332,23 @@ class _CotaDetalhes:
 #  Pesquisa
 # ─────────────────────────────────────────────
 
+def _paginas_pesquisa(client: SigaaClient, ano: str,
+                      fixo: Optional[tuple[str, str]] = None) -> list[PaginaListagem]:
+    """Páginas da busca de pesquisa de um ano. No portal que não aceita o
+    campo Ano (cfg.pesquisa_sem_ano), a busca vai sem ele, uma vez por
+    execução e filtro, e quem chama separa os itens pelo ano da listagem."""
+    if not getattr(client.cfg, "pesquisa_sem_ano", False):
+        return buscar_paginas(client, "pesquisa", ano, fixo=fixo)
+    cache = client.__dict__.setdefault("_pesquisa_sem_ano", {})
+    if fixo not in cache:
+        cache[fixo] = buscar_paginas(client, "pesquisa", None, fixo=fixo)
+    return cache[fixo]
+
+
 def coletar_pesquisa(client: SigaaClient, ano: str, pular_detalhe: Collection[str] = frozenset()) -> ResultadoColeta:
     res = ResultadoColeta("pesquisa")
-    paginas = buscar_paginas(client, "pesquisa", ano)
+    paginas = _paginas_pesquisa(client, ano)
+    sem_ano = getattr(client.cfg, "pesquisa_sem_ano", False)
     itens: list[tuple[dict, PaginaListagem]] = []
     vistos: set = set()
     for pagina in paginas:
@@ -340,6 +360,8 @@ def coletar_pesquisa(client: SigaaClient, ano: str, pular_detalhe: Collection[st
             if not pagina.situacao_filtrada and client.cfg.pesquisa_situacao \
                     and not parser.situacao_vigente(item.get("situacao")):
                 continue  # o portal não filtrou por situação: filtramos pela listagem
+            if sem_ano and item.get("ano") != ano:
+                continue  # busca sem o campo Ano: fica só o ano pedido
             itens.append((item, pagina))
     itens = itens[: client.cfg.max_itens] if getattr(client.cfg, "max_itens", 0) else itens
     logger.info("%s pesquisa %s: %d projetos na listagem (%d página(s))", _nome(client), ano, len(itens), len(paginas))
@@ -421,7 +443,7 @@ def financiadores_da_pesquisa(client: SigaaClient, ano: str,
     por_projeto: dict[str, set[str]] = {}
     for valor, texto, etiquetas in alvos:
         chaves: set[str] = set()
-        for pagina in buscar_paginas(client, "pesquisa", ano, fixo=("agencia", valor)):
+        for pagina in _paginas_pesquisa(client, ano, fixo=("agencia", valor)):
             for item in parser.parse_listagem_pesquisa(pagina.html):
                 chave = item.get("sigaa_id") or item.get("codigo")
                 if chave:

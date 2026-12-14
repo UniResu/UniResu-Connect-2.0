@@ -33,6 +33,7 @@ from dotenv import load_dotenv
 from services.fontes import fonte_sigaa
 from services.sigaa import repositorio
 from services.sigaa.config import SigaaConfig
+from services.sigaa.instituicoes import SEM_ALERTA
 from services.sigaa.scraper import COLETORES, SigaaClient
 
 logger = logging.getLogger("jobs.sync_sigaa")
@@ -162,7 +163,10 @@ async def executar_sync(
             print("\n=== Erros (primeiros 10) ===")
             print(json.dumps(erros[:10], ensure_ascii=False, indent=2, default=str))
     elif status == "falha" and alertar:
-        await alertar(run)
+        if cfg.instituicao in SEM_ALERTA:
+            logger.warning("SIGAA/%s: falha sem alerta (portal em SEM_ALERTA).", cfg.instituicao)
+        else:
+            await alertar(run)
     return run
 
 
@@ -198,10 +202,11 @@ async def main(argv: Optional[list[str]] = None) -> int:
 
     await Database.connect()
     try:
-        run = await executar_sync(Database.get_db(), SigaaConfig.from_env(), alertar=alertar_por_email)
+        cfg = SigaaConfig.from_env()
+        run = await executar_sync(Database.get_db(), cfg, alertar=alertar_por_email)
     finally:
         await Database.disconnect()
-    return 1 if run["status"] == "falha" else 0
+    return 1 if run["status"] == "falha" and cfg.instituicao not in SEM_ALERTA else 0
 
 
 if __name__ == "__main__":

@@ -23,6 +23,9 @@ class InstituicaoSigaa:
     # detalhes que faltam e completa o resto nas semanas seguintes.
     timeout_segundos: float = 60.0
     max_detalhes: int = 0
+    # Portal cuja busca de pesquisa com o campo Ano volta para a página
+    # inicial: busca sem o ano (uma vez por execução) e separa pelo ano da listagem.
+    pesquisa_sem_ano: bool = False
 
 
 _LISTA = [
@@ -34,7 +37,9 @@ _LISTA = [
     InstituicaoSigaa("UFCAT", "Universidade Federal de Catalão", "https://sigaa.sistemas.ufcat.edu.br"),
     InstituicaoSigaa("UFJ", "Universidade Federal de Jataí", "https://sigaa.sistemas.ufj.edu.br"),
     InstituicaoSigaa("UFS", "Universidade Federal de Sergipe", "https://www.sigaa.ufs.br"),
-    InstituicaoSigaa("UNB", "Universidade de Brasília", "https://sigaa.unb.br"),
+    # Diagnóstico de 14/12/2026: com o Ano marcado, a busca de pesquisa
+    # redireciona para /sigaa/public/home.jsf; sem ele, lista 2.439 projetos.
+    InstituicaoSigaa("UNB", "Universidade de Brasília", "https://sigaa.unb.br", pesquisa_sem_ano=True),
     InstituicaoSigaa("UFRRJ", "Universidade Federal Rural do Rio de Janeiro", "https://sigaa.ufrrj.br"),
     InstituicaoSigaa("UFSB", "Universidade Federal do Sul da Bahia", "https://sig.ufsb.edu.br"),
     InstituicaoSigaa("UFCA", "Universidade Federal do Cariri", "https://sig.ufca.edu.br",
@@ -118,6 +123,14 @@ ATIVAS: tuple[str, ...] = (
     "UFJ", "UFMA", "UFPA", "UFPB", "UFPE", "UFRA", "UFRN", "UFRRJ", "UFS", "UFSB", "UFSJ", "UNB",
     "UNEMAT", "UNIFAP", "UNIFEI", "UNILA", "UNILAB",
 )
+
+
+# Seguem na coleta semanal, mas sem e-mail de falha e sem marcar a execução
+# como falha: em 23/11, 30/11 e 07/12/2026 os portais recusaram o acesso
+# vindo do GitHub (HTTP 403) ou não responderam. Os projetos já coletados
+# ficam como estão; se o portal voltar (como o IFAM em 07/12), a coleta
+# volta a atualizá-los. Para tirar uma sigla daqui, basta apagá-la.
+SEM_ALERTA: frozenset[str] = frozenset({"IFPA", "UFCAT", "UFERSA", "UFPA", "UFRA", "UFRRJ", "UFSB"})
 
 
 def instituicao_sigaa(sigla: str) -> InstituicaoSigaa:

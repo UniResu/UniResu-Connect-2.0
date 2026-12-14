@@ -8,7 +8,8 @@ configuração extra além de MONGO_URI.
 
 import os
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date
+from typing import Optional
 
 from services.sigaa.instituicoes import instituicao_sigaa
 
@@ -17,13 +18,25 @@ def _lista(valor: str) -> list[str]:
     return [v.strip() for v in valor.split(",") if v.strip()]
 
 
+ANOS_COLETADOS = 3
+
+
+def anos_recentes(hoje: Optional[date] = None) -> list[str]:
+    """Os ANOS_COLETADOS anos até o corrente, do mais antigo ao mais novo."""
+    ano = (hoje or date.today()).year
+    return [str(a) for a in range(ano - ANOS_COLETADOS + 1, ano + 1)]
+
+
 @dataclass
 class SigaaConfig:
     # Instituição coletada (sigla) e endereço base do seu SIGAA.
     instituicao: str = "UNIR"
     base_url: str = "https://sigaa.unir.br"
-    # Anos consultados. Default: ano corrente.
-    anos: list[str] = field(default_factory=lambda: [str(datetime.now().year)])
+    # Anos consultados. Default: o corrente e os dois anteriores, porque
+    # projeto de 2024 ou 2025 ainda em execução também está aberto a alunos
+    # (a pesquisa já vem filtrada por situação; na extensão, a listagem
+    # pública só mostra o que está em execução).
+    anos: list[str] = field(default_factory=lambda: anos_recentes())
     # Filtro de situação da consulta de pesquisa (vazio = sem filtro).
     pesquisa_situacao: str = "EM EXECUÇÃO"
     # Tipos de ação de extensão importados (o resto — eventos, cursos — é ignorado).
@@ -35,6 +48,8 @@ class SigaaConfig:
     # Teto de detalhes abertos por módulo numa execução (0 = todos). Com teto,
     # a coleta é incremental: detalhes já lidos não são reabertos.
     max_detalhes: int = 0
+    # Busca de pesquisa sem o campo Ano (ver InstituicaoSigaa.pesquisa_sem_ano).
+    pesquisa_sem_ano: bool = False
     # Pesquisa: uma busca extra por agência financiadora reconhecida (CAPES,
     # CNPq, FAPs, a própria instituição) para o filtro "Projetos financiados".
     financiadores: bool = True
@@ -51,6 +66,7 @@ class SigaaConfig:
         kwargs.setdefault("modulos", list(inst.modulos))
         kwargs.setdefault("timeout_segundos", inst.timeout_segundos)
         kwargs.setdefault("max_detalhes", inst.max_detalhes)
+        kwargs.setdefault("pesquisa_sem_ano", inst.pesquisa_sem_ano)
         return cls(instituicao=inst.sigla, base_url=inst.base_url, **kwargs)
 
     @classmethod

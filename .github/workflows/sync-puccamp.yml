@@ -1,5 +1,5 @@
 # Sync semanal dos projetos de extensão da PUC-Campinas, lidos da página
-# pública "Projetos de Extensão" do portal da universidade (uma requisição).
+# pública "Programas institucionais de Extensão (PIE)" e da página de cada projeto.
 #
 # Mesmos pré-requisitos dos outros syncs: secret MONGO_URI do usuário dos
 # jobs e Network Access do Atlas liberado (ver README).

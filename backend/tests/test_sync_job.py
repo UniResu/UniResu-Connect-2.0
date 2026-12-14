@@ -99,3 +99,24 @@ async def test_modo_incremental_passa_ao_coletor_os_ids_com_detalhe(db):
 
     assert recebidos == {"pesquisa": {"A"}, "extensao": {"X"}}
     assert run["status"] == "sucesso"
+
+
+async def test_portal_sem_alerta_falha_sem_email(db):
+    alertas = []
+
+    async def alertar(run):
+        alertas.append(run)
+
+    cfg = SigaaConfig.para("UFCAT", anos=["2026"])
+    run = await executar_sync(db, cfg, coletores([], []), ClienteNulo(), alertar)
+
+    assert run["status"] == "falha"
+    assert alertas == []
+
+
+def test_anos_coletados_sao_o_corrente_e_os_dois_anteriores():
+    from datetime import date
+
+    from services.sigaa.config import anos_recentes
+
+    assert anos_recentes(date(2027, 1, 4)) == ["2025", "2026", "2027"]

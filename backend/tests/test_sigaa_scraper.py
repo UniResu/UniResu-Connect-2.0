@@ -202,6 +202,30 @@ class TestColetaPesquisa:
         assert res.erros == []
 
 
+    def test_portal_sem_campo_ano_busca_uma_vez_e_separa_pelo_ano(self):
+        # UnB: com o Ano marcado a busca volta para a página inicial.
+        listagem = ler_fixture("sigaa_pesquisa_listagem.html")
+        detalhe = ler_fixture("sigaa_pesquisa_detalhe.html")
+        buscas = []
+
+        class Cliente(ClienteRoteado):
+            def get(self, url):
+                return listagem
+
+            def post(self, url, data):
+                if "formConsulta:buscar" in data:
+                    buscas.append(dict(data))
+                    return listagem
+                return detalhe
+
+        cliente = Cliente(SigaaConfig(financiadores=False, pesquisa_sem_ano=True), {})
+        res = scraper.coletar_pesquisa(cliente, "2026")
+        antigos = scraper.coletar_pesquisa(cliente, "2025")
+
+        assert len(res.itens) == 3 and antigos.itens == []
+        assert len(buscas) == 1 and "2026" not in buscas[0].values()
+
+
 class ClienteSessaoInvalidada:
     """Portal que invalida a sessão depois de mostrar um detalhe (UFPA): o
     postback seguinte e até uma busca nova na mesma sessão voltam para a

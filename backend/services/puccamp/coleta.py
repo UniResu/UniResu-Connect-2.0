@@ -1,24 +1,15 @@
 """
 Projetos de extensão da PUC-Campinas, a partir da página pública
-"Projetos de Extensão" do portal da universidade.
+"Programas institucionais de Extensão (PIE)" do portal da universidade.
 
-A página lista os Projetos de Atividades de Extensão Institucional (PAEI)
-do ciclo vigente, agrupados pelos quatro Programas Institucionais de
-Extensão (PIE). Cada projeto aparece como um bloco de texto rotulado:
-
-    DOCENTE: CAIO DE SALVI LAZANEO
-    ESCOLA: ELC
-    FACULDADE: Cinema e Audiovisual
-    TÍTULO: Cartas do Vida Nova: filmes-cartas e produção partilhada do conhecimento
-    PÚBLICO: Escola E. Profa. ..., Conj. Habitacional Vida Nova, Campinas
-    RESUMO: estimular práticas de criação audiovisual ...
-
-A vigência do ciclo vem numa linha "Vigência de 01/08/2026 a 31/01/2029".
-A mesma página tem, mais abaixo, ciclos antigos em outro formato; a coleta
-lê só o trecho do ciclo vigente. Não há e-mail nem página por projeto: o
-link de detalhe é a própria página.
+Desde novembro de 2026 a página lista cada projeto num cartão
+(<article class="pie-card">) com o PIE, a situação, a faculdade, o título,
+um resumo curto, o responsável e o link "Ver projeto". A página do projeto
+traz o resumo inteiro, o público, a faculdade, a vigência ("01/08/2026 a
+31/01/2029") e a escola. A página não publica e-mail.
 """
 
+import logging
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -31,15 +22,12 @@ from services.http_client import ClienteHttp, ErroColeta
 from services.sigaa.parser import SITUACAO_EM_EXECUCAO, normalizar
 
 # O endereço antigo (/projetos-de-extensao/) redireciona para esta página.
-URL_EXTENSAO = "https://www.puc-campinas.edu.br/extensao/"
+URL_EXTENSAO = "https://www.puc-campinas.edu.br/programas-institucionais-de-extensao-pie/"
 
-ROTULOS = ("DOCENTE", "ESCOLA", "FACULDADE", "TÍTULO", "PÚBLICO", "RESUMO")
-_ROTULOS_RE = "|".join(ROTULOS)
-_RE_CAMPO = re.compile(rf"({_ROTULOS_RE})\s*:\s*(.*?)(?=(?:{_ROTULOS_RE})\s*:|PIE\s*\d|$)", re.S)
-_RE_VIGENCIA = re.compile(r"Vig[êe]ncia de (\d{2}/\d{2}/\d{4}) a (\d{2}/\d{2}/\d{4})", re.I)
-_RE_PIE = re.compile(r"PIE\s*(\d)\s*[–-]\s*([^\n]+)")
-# Onde começam os ciclos antigos (fim do trecho vigente).
-_RE_FIM_CICLO = re.compile(r"Projetos de Extens[ãa]o\s+Anos?\s+de|Anos? de 20\d\d|Bi[êe]nio|PLANOS DE TRABALHO", re.I)
+_RE_VIGENCIA = re.compile(r"(\d{2}/\d{2}/\d{4})\s*a\s*(\d{2}/\d{2}/\d{4})")
+
+
+logger = logging.getLogger("services.puccamp")
 
 
 class PucCampErro(ErroColeta):
@@ -59,14 +47,10 @@ class PucCampClient(ClienteHttp):
     nome = "PUC-Campinas"
 
 
-def texto_da_pagina(html: str) -> str:
-    """Texto corrido da página, uma linha por bloco, sem scripts nem estilos."""
-    soup = BeautifulSoup(html, "html.parser")
-    for tag in soup(["script", "style", "noscript", "svg"]):
-        tag.decompose()
-    texto = soup.get_text("\n")
-    linhas = (" ".join(linha.split()) for linha in texto.splitlines())
-    return "\n".join(linha for linha in linhas if linha)
+def _texto(tag) -> Optional[str]:
+    if tag is None:
+        return None
+    return " ".join(tag.get_text(" ").split()) or None
 
 
 def _iso(data_br: str) -> Optional[str]:
@@ -77,83 +61,93 @@ def _iso(data_br: str) -> Optional[str]:
         return None
 
 
-_MINUSCULAS = {"de", "da", "do", "das", "dos", "e"}
-
-
-def nome_proprio(nome: str) -> str:
-    """"ANA CECÍLIA MATTEI DE ARRUDA CAMPOS" vira "Ana Cecília Mattei de Arruda Campos"."""
-    partes = nome.strip().lower().split()
-    return " ".join(p if (p in _MINUSCULAS and i > 0) else p[:1].upper() + p[1:] for i, p in enumerate(partes))
-
-
 def _sem_acento(txt: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKD", txt) if not unicodedata.combining(c))
 
 
-def nomes_da_tabela(texto: str) -> dict[str, str]:
-    """A página abre com uma tabela "título / docente" em que os nomes vêm em
-    caixa normal. Devolve {nome normalizado: nome como publicado}, para os
-    blocos (que trazem o nome em maiúsculas) exibirem a grafia original."""
-    nomes: dict[str, str] = {}
-    for linha in texto.splitlines():
-        if linha.isupper() or ":" in linha or len(linha.split()) < 2 or len(linha) > 80:
-            continue
-        palavras = linha.split()
-        if all(p[:1].isupper() or p.lower() in _MINUSCULAS for p in palavras) and not any(c.isdigit() for c in linha):
-            nomes.setdefault(normalizar(linha), linha)
-    return nomes
-
-
-def trecho_vigente(texto: str) -> tuple[str, Optional[str], Optional[str]]:
-    """Trecho do ciclo vigente (da linha de vigência até o início dos ciclos
-    antigos) e as datas de início e fim do ciclo, em ISO."""
-    m = _RE_VIGENCIA.search(texto)
-    if not m:
-        return "", None, None
-    resto = texto[m.end():]
-    fim = _RE_FIM_CICLO.search(resto)
-    return (resto[:fim.start()] if fim else resto), _iso(m.group(1)), _iso(m.group(2))
-
-
-def parse_extensao(html: str) -> list[dict]:
-    """Projetos do ciclo vigente, cada um com os campos rotulados e o PIE."""
-    texto = texto_da_pagina(html)
-    trecho, inicio, fim = trecho_vigente(texto)
-    nomes = nomes_da_tabela(texto)
+def parse_lista(html: str) -> list[dict]:
+    """Um dicionário por cartão de projeto da página de listagem."""
+    soup = BeautifulSoup(html, "html.parser")
     projetos: list[dict] = []
     vistos: set[str] = set()
-    for bloco in re.split(r"(?=DOCENTE\s*:)", trecho):
-        if not bloco.strip().startswith("DOCENTE"):
-            continue
-        # PIE do bloco: o último cabeçalho "PIE n – nome" antes dele no trecho.
-        pos = trecho.find(bloco)
-        pies = list(_RE_PIE.finditer(trecho[:pos]))
-        pie = pies[-1].group(2).strip() if pies else None
-        campos = {rotulo: " ".join(valor.split()) for rotulo, valor in _RE_CAMPO.findall(bloco)}
-        titulo = campos.get("TÍTULO", "").strip()
-        docente = campos.get("DOCENTE", "").strip()
+    for card in soup.select("article.pie-card"):
+        link = card.select_one(".pie-card__titulo a[href]") or card.select_one("a.pie-card__link[href]")
+        titulo = _texto(card.select_one(".pie-card__titulo"))
+        responsavel = card.select_one(".pie-card__responsavel")
+        if responsavel is not None and responsavel.span:
+            responsavel.span.decompose()  # o rótulo "Responsável"
+        docente = _texto(responsavel)
         if not titulo or not docente or normalizar(titulo) in vistos:
             continue
         vistos.add(normalizar(titulo))
         projetos.append({
-            "docente": nomes.get(normalizar(docente)) or nome_proprio(docente),
-            "escola": campos.get("ESCOLA") or None,
-            "faculdade": campos.get("FACULDADE") or None,
             "titulo": titulo,
-            "publico": campos.get("PÚBLICO") or None,
-            "resumo": campos.get("RESUMO") or None,
-            "programa": pie,
-            "inicio": inicio,
-            "fim": fim,
+            "docente": docente,
+            "faculdade": _texto(card.select_one(".pie-card__tags li")),
+            "resumo": _texto(card.select_one(".pie-card__resumo")),
+            "programa": _texto(card.select_one(".pie-card__pie")),
+            "situacao": _texto(card.select_one(".pie-card__situacao")),
+            "link": link["href"] if link else None,
         })
     return projetos
 
 
+def parse_detalhe(html: str) -> dict:
+    """Resumo inteiro, público, faculdade, vigência e escola da página do projeto."""
+    soup = BeautifulSoup(html, "html.parser")
+    dados: dict = {}
+    conteudo = soup.select_one(".pie-prog__conteudo")
+    if conteudo is not None:
+        paragrafos = []
+        for p in conteudo.find_all("p"):
+            rotulos = p.find_all("strong")
+            if not rotulos:
+                paragrafos.append(_texto(p))
+                continue
+            for forte in rotulos:
+                rotulo = normalizar(forte.get_text()).rstrip(":").strip()
+                valor = []
+                for irmao in forte.next_siblings:
+                    if getattr(irmao, "name", None) in ("strong", "br"):
+                        break
+                    valor.append(irmao.get_text(" ") if hasattr(irmao, "get_text") else str(irmao))
+                dados[rotulo] = " ".join(" ".join(valor).split()) or None
+        dados["RESUMO"] = "\n\n".join(t for t in paragrafos if t) or None
+    info = soup.select_one(".pie-prog__info dl")
+    if info is not None:
+        for dt in info.find_all("dt"):
+            dados[normalizar(dt.get_text())] = _texto(dt.find_next_sibling("dd"))
+    m = _RE_VIGENCIA.search(dados.get("VIGENCIA") or "")
+    return {
+        "resumo": dados.get("RESUMO"),
+        "publico": dados.get("PUBLICO"),
+        "faculdade": dados.get("FACULDADE"),
+        "escola": dados.get("ESCOLA"),
+        "inicio": _iso(m.group(1)) if m else None,
+        "fim": _iso(m.group(2)) if m else None,
+    }
+
+
 def listar_extensao(client: PucCampClient) -> list[dict]:
-    return parse_extensao(client.get(client.cfg.url_extensao))
+    """Cartões da listagem, completados com a página de cada projeto (se ela
+    falhar, o projeto fica com o que o cartão mostra)."""
+    projetos = parse_lista(client.get(client.cfg.url_extensao))
+    for proj in projetos:
+        if not proj.get("link"):
+            continue
+        try:
+            detalhe = parse_detalhe(client.get(proj["link"]))
+        except ErroColeta as e:
+            logger.warning("PUC-Campinas: detalhe de %s falhou: %s", proj["link"], e)
+            continue
+        proj.update({k: v for k, v in detalhe.items() if v})
+    return projetos
 
 
-def _situacao(inicio: Optional[str], fim: Optional[str], hoje: date) -> str:
+def _situacao(proj: dict, hoje: date) -> str:
+    inicio, fim = proj.get("inicio"), proj.get("fim")
+    if normalizar(proj.get("situacao")) in ("CONCLUIDO", "ENCERRADO", "FINALIZADO"):
+        return "FINALIZADO"
     if inicio and hoje.isoformat() < inicio:
         return "NÃO INICIADO"
     if fim and hoje.isoformat() > fim:
@@ -196,10 +190,10 @@ def registro_extensao(proj: dict, hoje: Optional[date] = None, url: str = URL_EX
         "coordenador": proj.get("docente"),
         "email": None,  # a página não publica e-mail
         "unidade": unidade,
-        "situacao": _situacao(proj.get("inicio"), proj.get("fim"), hoje),
+        "situacao": _situacao(proj, hoje),
         "ano": (proj.get("inicio") or "")[:4] or None,
         "categoria": "Projeto de Atividade de Extensão Institucional",
-        "link_detalhe": url,
+        "link_detalhe": proj.get("link") or url,
         "descricao": descricao,
         "periodo_inicio": proj.get("inicio"),
         "periodo_fim": proj.get("fim"),
