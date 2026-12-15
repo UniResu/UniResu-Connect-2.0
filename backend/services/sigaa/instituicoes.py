@@ -35,8 +35,10 @@ _LISTA = [
     InstituicaoSigaa("UFJ", "Universidade Federal de Jataí", "https://sigaa.sistemas.ufj.edu.br"),
     InstituicaoSigaa("UFS", "Universidade Federal de Sergipe", "https://www.sigaa.ufs.br"),
     # A primeira busca de pesquisa da sessão volta para a página inicial
-    # (14/12/2026); o coletor repete a busca (ver scraper._buscar).
-    InstituicaoSigaa("UNB", "Universidade de Brasília", "https://sigaa.unb.br"),
+    # (14/12/2026); o coletor repete a busca (ver scraper._buscar). Com três
+    # anos a coleta completa levou 5h44 (limite do job: 5h45), então os
+    # detalhes já lidos não são reabertos (coleta incremental).
+    InstituicaoSigaa("UNB", "Universidade de Brasília", "https://sigaa.unb.br", max_detalhes=1500),
     InstituicaoSigaa("UFRRJ", "Universidade Federal Rural do Rio de Janeiro", "https://sigaa.ufrrj.br"),
     InstituicaoSigaa("UFSB", "Universidade Federal do Sul da Bahia", "https://sig.ufsb.edu.br"),
     InstituicaoSigaa("UFCA", "Universidade Federal do Cariri", "https://sig.ufca.edu.br",
