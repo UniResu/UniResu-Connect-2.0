@@ -27,7 +27,9 @@ class InstituicaoSigaa:
 
 _LISTA = [
     InstituicaoSigaa("UNIR", "Universidade Federal de Rondônia", "https://sigaa.unir.br"),
-    InstituicaoSigaa("UFRN", "Universidade Federal do Rio Grande do Norte", "https://sigaa.ufrn.br"),
+    # Com um ano a coleta levava 1h47; com três, passaria do limite do job.
+    InstituicaoSigaa("UFRN", "Universidade Federal do Rio Grande do Norte", "https://sigaa.ufrn.br",
+                     max_detalhes=1500),
     InstituicaoSigaa("UFPB", "Universidade Federal da Paraíba", "https://sigaa.ufpb.br"),
     InstituicaoSigaa("UFPI", "Universidade Federal do Piauí", "https://sigaa.ufpi.br"),
     InstituicaoSigaa("UFG", "Universidade Federal de Goiás", "https://sigaa.sistemas.ufg.br"),
