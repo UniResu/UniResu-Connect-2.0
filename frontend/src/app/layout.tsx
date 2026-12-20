@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import { AuthProvider } from "@/contexts/AuthContext";
 import Navbar from "@/components/layout/Navbar";
@@ -64,6 +65,13 @@ export default function RootLayout({
           <main style={{ flex: 1, display: "flex", flexDirection: "column" }}>{children}</main>
           <Footer />
         </AuthProvider>
+        {/* Métricas de acesso (Umami Cloud): contagem anônima de visitas, sem
+            cookies e sem dados pessoais. O ID do site é público. */}
+        <Script
+          src="https://cloud.umami.is/script.js"
+          data-website-id="0aa94715-3edb-497c-bbcc-09401e32e527"
+          strategy="afterInteractive"
+        />
       </body>
     </html>
   );
