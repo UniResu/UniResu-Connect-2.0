@@ -11,6 +11,7 @@ import { memo, useEffect, useId, useRef, useState, type ReactNode } from "react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { registrarEvento } from "@/lib/metricas";
 import { useAuth } from "@/contexts/AuthContext";
 import type { User } from "@/types/user";
 import {
@@ -354,7 +355,10 @@ export const DetalheProjeto = memo(function DetalheProjeto({
         <button
           type="button"
           className={`ui-btn ui-btn-primary ${m.botaoQuebra}`}
-          onClick={irParaCandidatura}
+          onClick={() => {
+            registrarEvento("contatar-clique");
+            irParaCandidatura();
+          }}
           tabIndex={candidaturaVisivel ? -1 : 0}
         >
           Contatar a coordenação do projeto
@@ -437,6 +441,7 @@ function FormularioCandidatura({ projeto, onEnviado }: { projeto: Projeto; onEnv
         { token }
       );
       setFormStatus("success");
+      registrarEvento("carta-enviada");
     } catch (err: unknown) {
       setFormStatus("error");
       const apiErr = err as { detail?: unknown };

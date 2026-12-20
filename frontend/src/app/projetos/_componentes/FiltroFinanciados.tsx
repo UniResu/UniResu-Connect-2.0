@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { IconeAjuda, IconeCapelo, IconeCheck } from "@/components/ui/Icones";
 import { PREFIXO_FAP, ROTULOS_FINANCIAMENTO, rotuloFinanciamento } from "@/types/projeto";
+import { registrarEvento } from "@/lib/metricas";
 import styles from "../projetos.module.css";
 
 export interface OpcaoFinanciamento {
@@ -67,6 +68,7 @@ export default function FiltroFinanciados({
 
   function alternar(valor: string) {
     if (!selecionados.includes(valor)) {
+      registrarEvento("filtro-financiados", { opcao: valor });
       onChange([...selecionados, valor]);
       return;
     }

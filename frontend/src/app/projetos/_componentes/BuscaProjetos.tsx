@@ -11,6 +11,7 @@ import {
 } from "react";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
+import { registrarEvento } from "@/lib/metricas";
 import { useAuth } from "@/contexts/AuthContext";
 import type { Projeto } from "@/types/projeto";
 import Modal from "@/components/ui/Modal";
@@ -371,6 +372,12 @@ function ProjetosConteudo({
   // Recarregar a página ou mandar o link mantém o termo buscado.
   useEffect(() => {
     if (pronto) gravarParamBusca(buscaAplicada);
+  }, [buscaAplicada, pronto]);
+
+  // Métrica: conta as buscas por texto (inclusive a que vem da página
+  // inicial), sem enviar o termo.
+  useEffect(() => {
+    if (pronto && buscaAplicada) registrarEvento("busca");
   }, [buscaAplicada, pronto]);
 
   // Busca por texto com debounce (o botão "Buscar" aplica na hora). As
